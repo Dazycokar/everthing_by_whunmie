@@ -60,3 +60,32 @@ export async function updateProfile(
       `;
   if (!rows.length) throw new Error("The user profile no longer exists.");
 }
+
+export async function createPasswordResetToken(userId: string, tokenHash: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`delete from password_reset_tokens where expires_at <= now()`;
+    await tx`delete from password_reset_tokens where user_id = ${userId}`;
+    await tx`
+      insert into password_reset_tokens (token_hash, user_id, expires_at)
+      values (${tokenHash}, ${userId}, now() + interval '30 minutes')
+    `;
+  });
+}
+
+export async function consumePasswordResetToken(tokenHash: string, passwordHash: string): Promise<boolean> {
+  return sql.begin(async (tx) => {
+    const [reset] = await tx<{ userId: string }[]>`
+      delete from password_reset_tokens
+      where token_hash = ${tokenHash} and expires_at > now()
+      returning user_id
+    `;
+    if (!reset) return false;
+    await tx`update users set password_hash = ${passwordHash} where id = ${reset.userId}`;
+    await tx`delete from password_reset_tokens where user_id = ${reset.userId}`;
+    return true;
+  });
+}
+
+export async function deletePasswordResetToken(tokenHash: string): Promise<void> {
+  await sql`delete from password_reset_tokens where token_hash = ${tokenHash}`;
+}

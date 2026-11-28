@@ -20,7 +20,7 @@ export async function listFeatured(limit = 8): Promise<Product[]> {
   return rows.map(product);
 }
 
-export async function listShopProducts(options: { category?: Category; q?: string; sort?: string } = {}): Promise<Product[]> {
+export async function listShopProducts(options: { category?: Category; q?: string; sort?: string; limit?: number } = {}): Promise<Product[]> {
   const categoryFilter = options.category ? sql`and category = ${options.category}` : sql``;
   const query = options.q?.trim().slice(0, 100);
   const searchFilter = query
@@ -31,11 +31,15 @@ export async function listShopProducts(options: { category?: Category; q?: strin
       : options.sort === "price-asc" ? sql`price asc, name asc`
         : options.sort === "price-desc" ? sql`price desc, name asc`
           : sql`featured desc, created_at desc, name asc`;
+  const limitFilter = options.limit === undefined
+    ? sql``
+    : sql`limit ${Math.max(0, Math.min(40, Math.floor(options.limit)))}`;
   const rows = await sql<ProductRow[]>`
     select id, slug, name, category, description, price, stock, tone, icon, image, featured, active, created_at
     from products
     where active ${categoryFilter} ${searchFilter}
     order by ${orderBy}
+    ${limitFilter}
   `;
   return rows.map(product);
 }

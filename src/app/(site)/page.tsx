@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Tile } from "@/components/Art";
 import { ProductCard } from "@/components/ProductCard";
-import { listFeatured } from "@/lib/data/products";
-import type { Tone } from "@/lib/db";
+import { listFeatured, listShopProducts } from "@/lib/data/products";
+import type { Category, Tone } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +12,10 @@ const wall: [Tone, string][][] = [
   [["sky", "candle"], ["deep", "frame"], ["porcelain", "fryer"], ["glaze", "iron"]],
 ];
 
-const rooms = [
-  { href: "/shop?category=kitchen", title: "Kitchen appliances", text: "Air fryers, blenders, kettles and cookers.", tone: "glaze" as Tone, icon: "fryer" },
-  { href: "/shop?category=appliances", title: "Home appliances", text: "Fans, vacuums and irons for everyday jobs.", tone: "deep" as Tone, icon: "fan" },
-  { href: "/shop?category=decor", title: "Home decor", text: "Vases, mirrors, lamps and soft furnishings.", tone: "marigold" as Tone, icon: "vase" },
+const rooms: { category: Category; href: string; title: string; text: string; tone: Tone; icon: string }[] = [
+  { category: "kitchen", href: "/shop?category=kitchen", title: "Kitchen appliances", text: "Air fryers, blenders, kettles and cookers.", tone: "glaze", icon: "fryer" },
+  { category: "appliances", href: "/shop?category=appliances", title: "Home appliances", text: "Fans, vacuums and irons for everyday jobs.", tone: "deep", icon: "fan" },
+  { category: "decor", href: "/shop?category=decor", title: "Home decor", text: "Vases, mirrors, lamps and soft furnishings.", tone: "marigold", icon: "vase" },
 ];
 
 const steps = [
@@ -26,7 +26,13 @@ const steps = [
 ];
 
 export default async function HomePage() {
-  const featured = await listFeatured(8);
+  const [featured, kitchen, appliances, decor] = await Promise.all([
+    listFeatured(8),
+    listShopProducts({ category: "kitchen", limit: 4 }),
+    listShopProducts({ category: "appliances", limit: 4 }),
+    listShopProducts({ category: "decor", limit: 4 }),
+  ]);
+  const productsByCategory = { kitchen, appliances, decor };
 
   return (
     <>
@@ -77,6 +83,25 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {rooms.map((room) => {
+        const products = productsByCategory[room.category];
+        if (products.length === 0) return null;
+        return (
+          <section key={room.category} className="container-page pb-20">
+            <div className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-glaze">Shop the collection</p>
+                <h2 className="mt-1 text-2xl sm:text-3xl">{room.title}</h2>
+              </div>
+              <Link href={room.href} className="shrink-0 text-[15px] font-semibold text-glaze hover:underline">View all</Link>
+            </div>
+            <div className="grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-4">
+              {products.map((product) => <ProductCard key={product.id} product={product} />)}
+            </div>
+          </section>
+        );
+      })}
 
       {featured.length > 0 && (
         <section className="container-page pb-20">

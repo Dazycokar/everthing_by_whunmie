@@ -6,13 +6,36 @@ const text = (label: string, max = 120) =>
 export const signupSchema = z.object({
   name: text("Full name", 80),
   email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(120),
-  phone: z.string().trim().max(30).optional().default(""),
+  phone: z.string().trim().max(30).optional().default("").transform((phone) => {
+    if (!phone) return "";
+    let digits = phone.replace(/\D/g, "");
+    if (digits.startsWith("234")) digits = digits.slice(3);
+    if (digits.startsWith("0")) digits = digits.slice(1);
+    return digits.length === 10 ? `+234${digits}` : phone;
+  }).refine((phone) => phone === "" || /^\+234\d{10}$/.test(phone), "Enter a valid Nigerian phone number."),
   password: z.string().min(8, "Use at least 8 characters for your password.").max(100),
+  confirmPassword: z.string().min(8, "Confirm your password."),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords do not match.",
+  path: ["confirmPassword"],
 });
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
   password: z.string().min(1, "Enter your password.").max(100),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(120),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "This reset link is invalid or expired."),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(100),
+  confirmPassword: z.string().min(8, "Confirm your password.").max(100),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords do not match.",
+  path: ["confirmPassword"],
 });
 
 export const profileSchema = z.object({

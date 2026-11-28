@@ -5,6 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Everything by Whunmie", template: "%s | Everything by Whunmie" },
   description: "Kitchen appliances, home appliances and home decor. Order online and pay by bank transfer.",
+  icons: { icon: "/icon.svg" },
 };
 
 export const viewport: Viewport = {
