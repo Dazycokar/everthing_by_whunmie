@@ -43,7 +43,9 @@ in browser code. If either leaks, reset it in the Supabase dashboard.
 
 **Password recovery.** Apply migrations with `npm run db:migrate`, then configure `APP_URL`,
 `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` in the server environment. Reset links expire
-after 30 minutes and can only be used once. For production, set `APP_URL` to the site's HTTPS URL.
+after 30 minutes and can only be used once. `onboarding@resend.dev` is suitable for testing only
+with the email address verified in your Resend account; use a verified sender domain in production.
+For production, set `APP_URL` to the site's HTTPS URL.
 
 **First thing to do as admin:** open _Store settings_ and enter the real bank name, account
 name and account number. Clients see these on the payment page.
