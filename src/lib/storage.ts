@@ -44,6 +44,18 @@ export async function putFile(name: string, data: Buffer, contentType: string) {
   if (error) throw new Error(`Could not store the file: ${error.message}`);
 }
 
+export async function createSignedUploadUrl(name: string): Promise<string | null> {
+  if (!usingSupabaseStorage()) return null;
+  const create = () => supabase().storage.from(BUCKET).createSignedUploadUrl(name);
+  let { data, error } = await create();
+  if (error && /bucket not found/i.test(error.message)) {
+    await ensureBucket();
+    ({ data, error } = await create());
+  }
+  if (error || !data) throw new Error(`Could not prepare the upload: ${error?.message ?? "Unknown storage error."}`);
+  return data.signedUrl;
+}
+
 export async function getFile(name: string): Promise<Buffer | null> {
   if (!usingSupabaseStorage()) {
     try {

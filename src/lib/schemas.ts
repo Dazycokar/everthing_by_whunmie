@@ -81,6 +81,7 @@ export const productSchema = z.object({
     .regex(/^p-[a-f0-9]{24}\.(jpg|png|webp)$/, "That image file is not valid.")
     .optional()
     .nullable(),
+  images: z.array(z.string().regex(/^p-[a-f0-9]{24}\.(jpg|png|webp)$/, "That image file is not valid.")).optional(),
   featured: z.boolean(),
   active: z.boolean(),
 });

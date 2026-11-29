@@ -16,6 +16,7 @@ export interface ProductFormValues {
   tone: Tone;
   icon: string;
   image?: string;
+  images?: string[];
   featured: boolean;
   active: boolean;
 }
@@ -42,7 +43,10 @@ export const emptyProduct: ProductFormValues = {
 
 export function ProductForm({ initial }: { initial: ProductFormValues }) {
   const router = useRouter();
-  const [v, setV] = useState(initial);
+  const [v, setV] = useState(() => ({
+    ...initial,
+    images: initial.images ?? (initial.image ? [initial.image] : []),
+  }));
   const [price, setPrice] = useState(initial.price ? String(initial.price) : "");
   const [stock, setStock] = useState(String(initial.stock));
   const [busy, setBusy] = useState(false);
@@ -53,26 +57,61 @@ export function ProductForm({ initial }: { initial: ProductFormValues }) {
 
   const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) => setV((p) => ({ ...p, [key]: value }));
 
-  async function upload(file: File) {
+  async function upload(files: File[]) {
     setUploading(true);
     setError("");
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({}));
-    setUploading(false);
-    if (!res.ok) {
-      setError(data.error ?? "The image could not be uploaded.");
-      return;
+    try {
+      for (const file of files) {
+        const signedResponse = await fetch("/api/admin/upload/sign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: file.name }),
+        });
+        const signedData = await signedResponse.json().catch(() => ({}));
+        if (!signedResponse.ok) {
+          setError(signedData.error ?? `Could not prepare ${file.name} for upload.`);
+          break;
+        }
+        let name: string;
+        if (signedData.signedUrl) {
+          const uploaded = await fetch(signedData.signedUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type },
+            body: file,
+          });
+          if (!uploaded.ok) {
+            setError(`Could not upload ${file.name}. Check the Storage file-size setting and try again.`);
+            break;
+          }
+          name = signedData.name;
+        } else {
+          const form = new FormData();
+          form.append("file", file);
+          const response = await fetch("/api/admin/upload", { method: "POST", body: form });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            setError(data.error ?? `Could not upload ${file.name}.`);
+            break;
+          }
+          name = data.name;
+        }
+        setV((previous) => {
+          const images = [...(previous.images ?? []), name];
+          return { ...previous, images, image: images[0] };
+        });
+      }
+    } catch {
+      setError("The image could not be uploaded. Check your connection and try again.");
+    } finally {
+      setUploading(false);
     }
-    set("image", data.name);
   }
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const payload = { ...v, price: Number(price), stock: Number(stock), image: v.image ?? null };
+    const payload = { ...v, price: Number(price), stock: Number(stock), image: v.images?.[0] ?? null, images: v.images ?? [] };
     const res = await fetch(isEdit ? `/api/admin/products/${initial.id}` : "/api/admin/products", {
       method: isEdit ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -133,31 +172,45 @@ export function ProductForm({ initial }: { initial: ProductFormValues }) {
         </div>
 
         <fieldset className="space-y-4 border-t border-line pt-5">
-          <legend className="font-display text-lg font-bold text-deep">Picture</legend>
+          <legend className="font-display text-lg font-bold text-deep">Pictures</legend>
           <div>
-            <label htmlFor="image" className="label">Upload a photo</label>
+            <label htmlFor="images" className="label">Upload photos</label>
             <input
-              id="image"
+              id="images"
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp"
               disabled={uploading}
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void upload(f);
+                const files = Array.from(e.target.files ?? []);
+                if (files.length) void upload(files);
+                e.currentTarget.value = "";
               }}
               className="input file:mr-3 file:rounded-md file:border-0 file:bg-glaze-soft file:px-3 file:py-1.5 file:font-semibold file:text-glaze"
             />
-            <p className="hint">
-              {uploading ? "Uploading…" : "Square photos look best. JPG, PNG or WebP, up to 4 MB."}
-              {v.image && (
-                <>
-                  {" "}
-                  <button type="button" className="font-semibold text-bad hover:underline" onClick={() => set("image", undefined)}>Remove photo</button>
-                </>
-              )}
-            </p>
+            <p className="hint">{uploading ? "Uploading photos…" : "Select one or more JPG, PNG or WebP photos."}</p>
           </div>
-          {!v.image && (
+          {!!v.images?.length && (
+            <ul className="flex flex-wrap gap-3">
+              {v.images.map((image, index) => (
+                <li key={image} className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/files/${image}`} alt={`Product photo ${index + 1}`} className="h-20 w-20 rounded-md object-cover" />
+                  <button
+                    type="button"
+                    className="mt-1 block text-xs font-semibold text-bad hover:underline"
+                    onClick={() => {
+                      const images = v.images?.filter((candidate) => candidate !== image) ?? [];
+                      setV((previous) => ({ ...previous, images, image: images[0] }));
+                    }}
+                  >
+                    Remove {index + 1}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!v.images?.length && (
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="tone" className="label">Tile colour</label>
@@ -209,7 +262,7 @@ export function ProductForm({ initial }: { initial: ProductFormValues }) {
 
       <aside className="panel p-5 xl:sticky xl:top-8">
         <p className="mb-3 text-sm font-semibold text-mute">How it looks in the shop</p>
-        <ProductArt product={{ name: v.name || "Product", tone: v.tone, icon: v.icon, image: v.image }} />
+        <ProductArt product={{ name: v.name || "Product", tone: v.tone, icon: v.icon, image: v.images?.[0] }} />
         <p className="mt-3 font-semibold text-ink">{v.name || "Product name"}</p>
         <p className="text-sm text-mute">{categoryLabel[v.category]}</p>
         <p className="font-display text-lg font-bold text-deep">{naira(Number(price) || 0)}</p>

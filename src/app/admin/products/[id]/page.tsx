@@ -28,6 +28,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           tone: p.tone,
           icon: p.icon,
           image: p.image,
+          images: p.images,
           featured: p.featured,
           active: p.active,
         }}

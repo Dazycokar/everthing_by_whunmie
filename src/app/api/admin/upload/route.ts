@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) return fail("Choose an image to upload.");
 
   try {
-    const name = await saveUpload(file, "p", { maxBytes: 4 * 1024 * 1024, allow: ALLOW.productImage });
+    const name = await saveUpload(file, "p", { allow: ALLOW.productImage });
     return ok({ name });
   } catch (err) {
     if (err instanceof UploadError) return fail(err.message);

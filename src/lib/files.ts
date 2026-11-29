@@ -57,10 +57,12 @@ export function cleanFileName(raw: string) {
 export async function saveUpload(
   file: File,
   prefix: "p" | "r" | "c",
-  opts: { maxBytes: number; allow: { exts: readonly string[]; hint: string } },
+  opts: { maxBytes?: number; allow: { exts: readonly string[]; hint: string } },
 ) {
   if (file.size === 0) throw new UploadError("That file is empty.");
-  if (file.size > opts.maxBytes) throw new UploadError(`That file is too large. The limit is ${Math.round(opts.maxBytes / 1024 / 1024)} MB.`);
+  if (opts.maxBytes !== undefined && file.size > opts.maxBytes) {
+    throw new UploadError(`That file is too large. The limit is ${Math.round(opts.maxBytes / 1024 / 1024)} MB.`);
+  }
   const buf = Buffer.from(await file.arrayBuffer());
   const ext = sniff(buf, file.name);
   if (!ext || !opts.allow.exts.includes(ext)) throw new UploadError(opts.allow.hint);

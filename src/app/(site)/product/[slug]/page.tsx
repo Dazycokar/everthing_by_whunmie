@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToCart } from "@/components/AddToCart";
-import { ProductArt } from "@/components/Art";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductGallery } from "@/components/ProductGallery";
 import { getShopProduct, listRelated } from "@/lib/data/products";
 import { categoryLabel, naira } from "@/lib/format";
 
@@ -33,7 +33,7 @@ export default async function ProductPage({ params }: Ctx) {
       </nav>
 
       <div className="grid gap-10 md:grid-cols-2 lg:gap-16">
-        <ProductArt product={product} className="w-full" />
+        <ProductGallery product={product} />
         <div>
           <h1 className="text-3xl sm:text-4xl">{product.name}</h1>
           <p className="mt-4 font-display text-3xl font-bold text-glaze">{naira(product.price)}</p>

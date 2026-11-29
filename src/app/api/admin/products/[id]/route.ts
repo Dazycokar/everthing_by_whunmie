@@ -13,7 +13,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
 
   const result = await updateProduct(id, { ...d, image: d.image || null });
   if (!result) return fail("Product not found.", 404);
-  await removeUpload(result.replacedImage);
+  await Promise.all(result.removedImages.map(removeUpload));
   return ok({ ok: true });
 }
 
@@ -25,6 +25,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
 
   const result = await deleteProduct(id);
   if (!result) return fail("Product not found.", 404);
-  if (!result.hidden) await removeUpload(result.image);
+  if (!result.hidden) await Promise.all(result.images.map(removeUpload));
   return ok({ hidden: result.hidden });
 }

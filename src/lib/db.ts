@@ -32,6 +32,7 @@ export interface Product {
   tone: Tone;
   icon: string;
   image?: string; // file name served from /api/files/<name>
+  images?: string[];
   featured: boolean;
   active: boolean;
   createdAt: string;
